@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncPulse — Real-Time Collaboration Platform</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Auth View -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-logo">SP</div>
+        <div>
+          <h1>SyncPulse RTCP</h1>
+          <p class="muted">Real-Time Collaborative Workspace · OT + Socket.IO</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" type="button">Sign In</button>
+        <button id="tab-register" class="auth-tab" type="button">Create Account</button>
+      </div>
+
+      <form id="login-form" class="auth-form">
+        <label>
+          <span>Username or Email</span>
+          <input id="login-identifier" type="text" placeholder="alice or alice@syncpulse.dev" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="login-password" type="password" placeholder="••••••••" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+      </form>
+
+      <form id="register-form" class="auth-form hidden">
+        <label>
+          <span>Username</span>
+          <input id="reg-username" type="text" placeholder="dev_alex" required />
+        </label>
+        <label>
+          <span>Display Name</span>
+          <input id="reg-display" type="text" placeholder="Alex Rivera" required />
+        </label>
+        <label>
+          <span>Email</span>
+          <input id="reg-email" type="email" placeholder="alex@example.com" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="reg-password" type="password" placeholder="At least 6 characters" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+      </form>
+
+      <div id="auth-error" class="form-error hidden"></div>
+
+      <div class="demo-box">
+        <div class="demo-title">One-Click Demo Accounts (try 2 tabs side-by-side)</div>
+        <div id="demo-users-list" class="demo-users-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-mini">
+          <div class="brand-logo sm">SP</div>
+          <div>
+            <div class="brand-name">SyncPulse</div>
+            <div class="conn-meta">
+              <span id="ws-status-dot" class="status-dot offline"></span>
+              <span id="ws-status-text">Connecting...</span>
+              <span id="ws-latency" class="latency-badge">-- ms</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-actions">
+        <button id="btn-new-doc" class="btn btn-primary btn-full" type="button">+ New Document</button>
+      </div>
+
+      <div class="sidebar-section-label">Shared Workspace</div>
+      <div id="doc-list" class="doc-list"></div>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div id="current-user-avatar" class="avatar"></div>
+          <div class="user-pill-info">
+            <div id="current-user-name" class="user-name"></div>
+            <div id="current-user-handle" class="user-handle"></div>
+          </div>
+        </div>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" type="button" title="Sign out">Sign out</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="workspace">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <input id="doc-title-input" class="doc-title-input" type="text" placeholder="Select or create a document..." disabled />
+          <span id="my-role-badge" class="role-badge hidden">viewer</span>
+          <span id="ot-sync-badge" class="ot-badge">Idle</span>
+        </div>
+
+        <div class="topbar-right">
+          <div id="presence-bar" class="presence-bar"></div>
+
+          <div class="segmented">
+            <button class="seg-btn active" data-view="split" type="button">Split</button>
+            <button class="seg-btn" data-view="edit" type="button">Edit</button>
+            <button class="seg-btn" data-view="preview" type="button">Preview</button>
+          </div>
+
+          <button id="btn-offline-sim" class="btn btn-outline btn-sm" type="button" title="Toggle simulated network disconnect to test OT buffering and conflict resolution">
+            Simulate Offline
+          </button>
+          <button id="btn-history" class="btn btn-outline btn-sm" type="button" disabled>History</button>
+          <button id="btn-share" class="btn btn-primary btn-sm" type="button" disabled>Share</button>
+
+          <div class="notif-wrap">
+            <button id="btn-notifications" class="btn btn-outline btn-sm notif-btn" type="button" title="Notifications">
+              Notifications
+              <span id="notif-badge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notif-dropdown" class="notif-dropdown hidden">
+              <div class="notif-dropdown-header">
+                <span>Real-Time Notifications</span>
+                <button id="btn-read-all" class="btn btn-ghost btn-xs" type="button">Mark all read</button>
+              </div>
+              <div id="notif-list" class="notif-list"></div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace Body -->
+      <div class="workspace-body">
+        <section id="empty-state" class="empty-state">
+          <div class="empty-card">
+            <h2>Welcome to SyncPulse</h2>
+            <p>Select a document from the left sidebar or create a new one to collaborate in real time.</p>
+          </div>
+        </section>
+
+        <section id="editor-stage" class="editor-stage hidden view-split">
+          <div id="readonly-banner" class="readonly-banner hidden">
+            Read-only access (<span id="readonly-role-label"></span>). You cannot modify document text.
+          </div>
+
+          <div class="panes">
+            <!-- Editor Pane with Remote Cursor Overlay -->
+            <div id="editor-pane" class="editor-pane">
+              <div class="editor-scroll-wrap" id="editor-scroll-wrap">
+                <div id="editor-mirror" class="editor-mirror" aria-hidden="true"></div>
+                <div id="cursor-overlay" class="cursor-overlay" aria-hidden="true"></div>
+                <textarea
+                  id="doc-editor"
+                  class="doc-editor"
+                  spellcheck="false"
+                  placeholder="Start typing collaboratively..."
+                ></textarea>
+              </div>
+              <div class="editor-statusbar">
+                <span id="cursor-coords">Ln 1, Col 1</span>
+                <span id="doc-stats">0 chars · 0 words</span>
+              </div>
+            </div>
+
+            <!-- Live Markdown Preview Pane -->
+            <div id="preview-pane" class="preview-pane">
+              <div class="pane-header">Live Synchronized Preview</div>
+              <div id="markdown-preview" class="markdown-preview"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Collaboration Drawer (Comments & OT Telemetry) -->
+        <aside id="collab-panel" class="collab-panel hidden">
+          <div class="panel-tabs">
+            <button id="ptab-comments" class="panel-tab active" type="button">
+              Comments <span id="comment-count" class="pill-count">0</span>
+            </button>
+            <button id="ptab-telemetry" class="panel-tab" type="button">
+              OT Engine
+            </button>
+          </div>
+
+          <!-- Comments Tab -->
+          <div id="panel-comments" class="panel-body">
+            <div id="comments-list" class="comments-list"></div>
+            <form id="comment-form" class="comment-form">
+              <textarea
+                id="comment-input"
+                rows="3"
+                placeholder="Write a comment... Use @username to mention a collaborator"
+              ></textarea>
+              <div class="comment-form-footer">
+                <input id="comment-line" type="number" min="1" placeholder="Line #" title="Optional line anchor" />
+                <button id="btn-post-comment" type="submit" class="btn btn-primary btn-sm">Post</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- OT Telemetry Tab -->
+          <div id="panel-telemetry" class="panel-body hidden">
+            <div class="telemetry-grid">
+              <div class="tele-card">
+                <div class="tele-label">OT Client State</div>
+                <div id="tele-state" class="tele-value">synchronized</div>
+              </div>
+              <div class="tele-card">
+                <div class="tele-label">Server Revision</div>
+                <div id="tele-rev" class="tele-value">0</div>
+              </div>
+              <div class="tele-card">
+                <div class="tele-label">Inflight Op</div>
+                <pre id="tele-inflight" class="tele-code">null</pre>
+              </div>
+              <div class="tele-card">
+                <div class="tele-label">Buffered Op</div>
+                <pre id="tele-buffer" class="tele-code">null</pre>
+              </div>
+            </div>
+            <div class="tele-log-header">Live Operation & Conflict Log</div>
+            <div id="tele-log" class="tele-log"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Share & Permissions Modal -->
+  <div id="share-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Share & Permissions</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="share-modal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="share-owner-controls">
+          <form id="invite-form" class="invite-form">
+            <input id="invite-identifier" type="text" placeholder="Username or email (e.g. bob)" required />
+            <select id="invite-role">
+              <option value="editor">Editor</option>
+              <option value="commenter">Commenter</option>
+              <option value="viewer">Viewer</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Invite</button>
+          </form>
+
+          <div class="link-share-box">
+            <div class="link-share-row">
+              <span>Shareable Link Access</span>
+              <select id="link-access-select">
+                <option value="none">Disabled (Invited only)</option>
+                <option value="viewer">Anyone signed in: Viewer</option>
+                <option value="commenter">Anyone signed in: Commenter</option>
+                <option value="editor">Anyone signed in: Editor</option>
+              </select>
+            </div>
+            <div class="link-copy-row">
+              <input id="share-link-url" type="text" readonly />
+              <button id="btn-copy-link" class="btn btn-outline btn-sm" type="button">Copy Link</button>
+              <button id="btn-rotate-link" class="btn btn-ghost btn-sm" type="button" title="Regenerate share token">Rotate</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="perm-list-title">Document Members</div>
+        <div id="permissions-list" class="permissions-list"></div>
+
+        <div id="delete-doc-zone" class="danger-zone hidden">
+          <button id="btn-delete-doc" class="btn btn-danger btn-sm" type="button">Delete Document</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revision History Modal -->
+  <div id="history-modal" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Revision History & Time-Travel</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="history-modal" type="button">✕</button>
+      </div>
+      <div class="modal-body history-layout">
+        <div id="history-list" class="history-list"></div>
+        <div class="history-preview-wrap">
+          <div class="history-preview-bar">
+            <span id="history-preview-label">Select a revision</span>
+            <button id="btn-restore-rev" class="btn btn-primary btn-sm hidden" type="button">Restore This Revision</button>
+          </div>
+          <pre id="history-preview-content" class="history-preview-content"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Document Modal -->
+  <div id="new-doc-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Create Shared Document</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="new-doc-modal" type="button">✕</button>
+      </div>
+      <form id="new-doc-form" class="modal-body">
+        <label class="field">
+          <span>Document Title</span>
+          <input id="new-doc-title" type="text" placeholder="e.g. Distributed Consensus Design Doc" required />
+        </label>
+        <label class="field">
+          <span>Link Sharing Default</span>
+          <select id="new-doc-link-access">
+            <option value="none">Private (Explicit invites only)</option>
+            <option value="viewer">Viewer link</option>
+            <option value="commenter">Commenter link</option>
+            <option value="editor">Editor link</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost modal-close" data-close="new-doc-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Document</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

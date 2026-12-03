@@ -1,0 +1,30 @@
+{
+  "name": "syncpulse-rtcp",
+  "version": "1.0.0",
+  "description": "Real-Time Collaboration Platform with Operational Transformation (OT), Socket.IO synchronization, RBAC permissions, live cursors, and real-time notifications.",
+  "type": "module",
+  "main": "src/server/index.js",
+  "scripts": {
+    "start": "node src/server/index.js",
+    "dev": "node --watch src/server/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "real-time",
+    "collaboration",
+    "operational-transformation",
+    "socket.io",
+    "websockets",
+    "conflict-resolution",
+    "rbac"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.1.0",
+    "marked": "^15.0.0",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}
